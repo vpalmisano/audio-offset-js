@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>audio-offset-js demo</title>
+  <style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1d1f23;
+    --muted: #5f6670;
+    --border: #dde1e6;
+    --accent: #2563eb;
+    --accent-text: #ffffff;
+    --code-bg: #eef1f5;
+    --ok: #15803d;
+    --warn: #b45309;
+    --bad: #b91c1c;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a;
+      --card: #1e2125;
+      --text: #e8eaed;
+      --muted: #9aa1ab;
+      --border: #33373d;
+      --accent: #4f8cff;
+      --code-bg: #2a2e34;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --bad: #f87171;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  main {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.25rem 4rem;
+  }
+
+  h1 { font-size: 1.9rem; margin: 0 0 0.25rem; }
+
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+  .gh {
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.3rem 0.75rem;
+    background: var(--card);
+  }
+  .gh:hover { border-color: var(--accent); }
+  h2 { font-size: 1.2rem; margin: 0 0 0.75rem; }
+  p { margin: 0 0 0.75rem; }
+  .lead { color: var(--muted); margin-bottom: 1.75rem; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+
+  a { color: var(--accent); }
+
+  code {
+    background: var(--code-bg);
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    font-size: 0.9em;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  ol, ul { margin: 0 0 0.75rem; padding-left: 1.3rem; }
+  li { margin-bottom: 0.3rem; }
+
+  /* --- Form ----------------------------------------------------------- */
+
+  .files {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .player {
+    display: block;
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+  .player[hidden] { display: none; }
+
+  .waveform { margin: 1.25rem 0; }
+  .waveform h3 { font-size: 1rem; margin: 0 0 0.5rem; }
+  .waveform-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
+  button.zoom-control { padding: 0.3rem 0.65rem; font-size: 0.875rem; }
+  button.zoom-control:disabled { cursor: not-allowed; }
+  .waveform-hint { margin: 0 0 0 0.25rem; }
+  .waveform-chart { position: relative; height: 240px; }
+  .waveform-status { margin: 0.5rem 0 0; }
+
+  @media (max-width: 560px) {
+    .files { grid-template-columns: 1fr; }
+  }
+
+  .drop {
+    display: block;
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); }
+  .drop strong { display: block; }
+  .drop .name { display: block; margin-top: 0.35rem; color: var(--muted); font-size: 0.9rem; word-break: break-all; }
+  .drop.has-file .name { color: var(--text); }
+  .drop input { display: none; }
+
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 1.5rem;
+    align-items: end;
+    margin-bottom: 1rem;
+  }
+  .options label { font-size: 0.9rem; color: var(--muted); }
+  .options input {
+    display: block;
+    margin-top: 0.25rem;
+    width: 8rem;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+  }
+
+  button {
+    background: var(--accent);
+    color: var(--accent-text);
+    border: 0;
+    border-radius: 6px;
+    padding: 0.6rem 1.2rem;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.55; cursor: progress; }
+
+  .status { margin: 0.75rem 0 0; color: var(--muted); min-height: 1.5em; }
+  .status.error { color: var(--bad); }
+
+  /* --- Result --------------------------------------------------------- */
+
+  .result[hidden] { display: none; }
+
+  .offset {
+    font-size: 3rem;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    margin: 0.25rem 0 0.5rem;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    margin-bottom: 0.75rem;
+  }
+  .badge.ok { color: var(--ok); }
+  .badge.warn { color: var(--warn); }
+  .badge.bad { color: var(--bad); }
+
+  dl.stats {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.3rem 1.25rem;
+    margin: 1rem 0 0;
+    font-size: 0.92rem;
+  }
+  dl.stats dt { color: var(--muted); }
+  dl.stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+  .ffmpeg-command { margin-top: 1.25rem; }
+  .ffmpeg-command h3 { font-size: 1rem; margin: 0 0 0.4rem; }
+  .ffmpeg-command p { margin-bottom: 0.5rem; }
+  .ffmpeg-command pre {
+    overflow-x: auto;
+    margin: 0.5rem 0;
+    padding: 0.75rem;
+    border-radius: 6px;
+    background: var(--code-bg);
+  }
+  .ffmpeg-command pre code { padding: 0; background: transparent; white-space: pre; }
+  </style>
+  <!-- Google Analytics -->
+  <script
+    async
+    src="https://www.googletagmanager.com/gtag/js?id=G-05SF29M4QB"
+  ></script>
+  <script>
+    if (window.location.hostname !== '127.0.0.1') {
+      window.dataLayer = window.dataLayer || []
+      function gtag() {
+        dataLayer.push(arguments)
+      }
+      gtag('js', new Date())
+      gtag('config', 'G-05SF29M4QB')
+    }
+  </script>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>audio-offset-js</h1>
+    <a class="gh" href="https://github.com/vpalmisano/audio-offset-js">View on GitHub</a>
+  </header>
+  <p class="lead">
+    Find how far out of sync two recordings of the same audio are, right in your browser.
+    Nothing is uploaded: all decoding and analysis happens locally.
+  </p>
+
+  <section class="card">
+    <h2>1. Pick two tracks</h2>
+    <p class="muted">
+      Any audio (or video with an audio track) your browser can play works: WAV, MP3, AAC/M4A, OGG, WebM…
+      Click a box or drop a file onto it.
+    </p>
+
+    <div class="files">
+      <div class="track">
+        <label class="drop" id="drop1">
+          <strong>Reference track</strong>
+          <span class="name">No file selected</span>
+          <input type="file" id="file1" accept="audio/*,video/*">
+        </label>
+        <audio class="player" id="audio1" controls hidden></audio>
+      </div>
+      <div class="track">
+        <label class="drop" id="drop2">
+          <strong>Track to compare</strong>
+          <span class="name">No file selected</span>
+          <input type="file" id="file2" accept="audio/*,video/*">
+        </label>
+        <audio class="player" id="audio2" controls hidden></audio>
+      </div>
+    </div>
+
+    <div class="waveform" id="waveform" hidden>
+      <div class="waveform-controls" role="group" aria-label="Waveform zoom controls">
+        <button class="zoom-control" id="waveZoomIn" type="button" aria-label="Zoom in horizontally" disabled>Zoom in</button>
+        <button class="zoom-control" id="waveZoomOut" type="button" aria-label="Zoom out horizontally" disabled>Zoom out</button>
+        <button class="zoom-control" id="waveResetZoom" type="button" disabled>Reset</button>
+        <span class="muted waveform-hint">Scroll or pinch to zoom; hold Shift and drag to pan.</span>
+      </div>
+      <div class="waveform-chart">
+        <canvas id="waveformChart" role="img" aria-label="Waveforms of the selected audio tracks"></canvas>
+      </div>
+      <p class="muted waveform-status" id="waveformStatus" role="status"></p>
+    </div>
+
+    <div class="options">
+      <label>
+        Analyse first (seconds)
+        <input type="number" id="trim" min="0" step="1" placeholder="whole file">
+      </label>
+      <label>
+        Sample rate (Hz)
+        <input type="number" id="rate" min="3000" step="1000" value="8000">
+      </label>
+      <button id="go">Find offset</button>
+    </div>
+    <p class="muted">
+      Trimming to the first 30–120 s is usually enough and makes long files much faster.
+      The default 8 kHz sample rate matches the original BBC tool.
+    </p>
+    <p class="status" id="status" role="status"></p>
+  </section>
+
+  <section class="card result" id="result" hidden>
+    <h2>2. Result</h2>
+    <div class="offset" id="offset"></div>
+    <span class="badge" id="badge"></span>
+    <p id="explain"></p>
+    <dl class="stats">
+      <dt>Frame offset</dt><dd id="frames"></dd>
+      <dt>Confidence score</dt><dd id="score"></dd>
+      <dt>Resolution</dt><dd id="resolution"></dd>
+      <dt>Range searched</dt><dd id="range"></dd>
+      <dt>Time taken</dt><dd id="timing"></dd>
+    </dl>
+    <div class="ffmpeg-command" aria-live="polite">
+      <h3>FFmpeg command to sync the compared track</h3>
+      <p id="ffmpegExplain"></p>
+      <pre id="ffmpegCommandContainer"><code id="ffmpegCommand"></code></pre>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>How it works</h2>
+    <p>
+      This is a port of the BBC's
+      <a href="https://github.com/bbc/audio-offset-finder">audio-offset-finder</a>. It works in four steps:
+    </p>
+    <ol>
+      <li><strong>Decode.</strong> The browser decodes both files, mixes them to mono and resamples them to 8 kHz.</li>
+      <li><strong>Fingerprint.</strong> Each track is cut into short overlapping frames (16 ms apart). For every frame,
+        26 <em>MFCCs</em> are computed. These numbers describe the sound's timbre, much like the ear perceives it.</li>
+      <li><strong>Compare.</strong> The two sequences of fingerprints are slid against each other. At every possible
+        shift, the code measures how well they line up (cross-correlation).</li>
+      <li><strong>Pick the best match.</strong> The shift with the strongest correlation is the offset.</li>
+    </ol>
+    <p class="muted">
+      Steps 2 and 3 run in Rust compiled to WebAssembly. Source code and docs are on
+      <a href="https://github.com/vpalmisano/audio-offset-js">GitHub</a>.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Reading the result</h2>
+    <ul>
+      <li><strong>Positive offset</strong> (e.g. <code>+0.80 s</code>): the compared track begins 0.8 s
+        <em>into</em> the reference. Its content is ahead, so delay it by 0.8 s to line the tracks up.</li>
+      <li><strong>Negative offset</strong> (e.g. <code>−1.50 s</code>): the compared track has 1.5 s of extra
+        audio at the start. Its content is behind, so advance it (or cut 1.5 s from its start).</li>
+      <li><strong>Confidence score</strong>: how much the best match stands out from all the other shifts.
+        Above ~10 is a clear match. Below ~5 usually means the tracks don't contain the same audio.</li>
+      <li><strong>Resolution</strong>: results come in steps of one frame (16 ms at the defaults).</li>
+      <li><strong>Range searched</strong>: offsets outside this window can't be detected. Analyse more audio
+        if you expect a bigger desync.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+  // Chart.js exposes requestAnimationFrame as a helper, and the zoom plugin calls it
+  // without a receiver. Bind it here for browsers that require `window` as `this`.
+  window.requestAnimationFrame = window.requestAnimationFrame.bind(window);
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@3.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+<script type="module">
+  // Build first (`npm run build`), then serve the repo root (e.g. `npx serve .`) and open /examples/
+  import { decodeAudio, findOffsetBetweenBuffers, initWasm } from './dist/index.js';
+
+  const $ = (id) => document.getElementById(id);
+  initWasm(); // start compiling the WASM core while the user picks files
+
+  const shellQuote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+
+  const chartStyles = getComputedStyle(document.documentElement);
+  const chartTextColor = chartStyles.getPropertyValue('--text').trim();
+  const chartGridColor = chartStyles.getPropertyValue('--border').trim();
+  const waveformChart = window.Chart && new window.Chart($('waveformChart'), {
+    type: 'line',
+    data: {
+      datasets: [
+        { label: 'Reference track', data: [], borderColor: '#2563eb', borderWidth: 1, pointRadius: 0 },
+        { label: 'Track to compare', data: [], borderColor: '#db2777', borderWidth: 1, pointRadius: 0 },
+      ],
+    },
+    options: {
+      animation: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      parsing: false,
+      color: chartTextColor,
+      interaction: { mode: 'nearest', intersect: false },
+      plugins: {
+        legend: { position: 'bottom' },
+        zoom: {
+          limits: { x: { min: 'original', max: 'original', minRange: 0.01 } },
+          pan: { enabled: true, mode: 'x', modifierKey: 'shift' },
+          zoom: {
+            wheel: { enabled: true },
+            pinch: { enabled: true },
+            mode: 'x',
+          },
+        },
+        tooltip: {
+          callbacks: {
+            label: (context) => `${context.dataset.label}: ${context.parsed.y.toFixed(3)} at ${context.parsed.x.toFixed(2)} s`,
+          },
+        },
+      },
+      scales: {
+        x: {
+          type: 'linear',
+          grid: { color: chartGridColor },
+          title: { display: true, text: 'Time (seconds)' },
+        },
+        y: {
+          min: -1,
+          max: 1,
+          grid: { color: chartGridColor },
+          title: { display: true, text: 'Amplitude' },
+        },
+      },
+    },
+  });
+  const waveformZoomAvailable = !!waveformChart && typeof waveformChart.zoom === 'function';
+  $('waveZoomIn').addEventListener('click', () => waveformChart?.zoom({ x: 1.25 }, 'none'));
+  $('waveZoomOut').addEventListener('click', () => waveformChart?.zoom({ x: 0.8 }, 'none'));
+  $('waveResetZoom').addEventListener('click', () => waveformChart?.resetZoom('none'));
+  const waveformLabels = ['Reference track', 'Track to compare'];
+  const waveformStates = ['empty', 'empty'];
+  const waveformErrors = [null, null];
+
+  const setWaveformStatus = () => {
+    const status = $('waveformStatus');
+    const controlsDisabled = !waveformZoomAvailable || !waveformStates.includes('ready');
+    for (const id of ['waveZoomIn', 'waveZoomOut', 'waveResetZoom']) $(id).disabled = controlsDisabled;
+    if (!waveformChart) {
+      status.textContent = 'Waveform unavailable because Chart.js could not be loaded.';
+      return;
+    }
+    if (!waveformZoomAvailable) {
+      status.textContent = 'Chart zoom controls are unavailable because the zoom plugin could not be loaded.';
+      return;
+    }
+    if (waveformStates.includes('loading')) {
+      status.textContent = 'Creating waveform…';
+      return;
+    }
+    const errors = waveformErrors.filter(Boolean);
+    status.textContent = errors.length ? `Waveform unavailable: ${errors.join('; ')}` : '';
+  };
+
+  function makeWaveform(samples, sampleRate) {
+    const bucketSize = Math.max(1, Math.ceil(samples.length / 1600));
+    const points = [];
+    for (let start = 0; start < samples.length; start += bucketSize) {
+      const end = Math.min(samples.length, start + bucketSize);
+      let minIndex = start;
+      let maxIndex = start;
+      for (let i = start + 1; i < end; i++) {
+        if (samples[i] < samples[minIndex]) minIndex = i;
+        if (samples[i] > samples[maxIndex]) maxIndex = i;
+      }
+      const indices = minIndex === maxIndex ? [minIndex]
+        : minIndex < maxIndex ? [minIndex, maxIndex] : [maxIndex, minIndex];
+      for (const i of indices) points.push({ x: i / sampleRate, y: samples[i] / 32768 });
+    }
+    return points;
+  }
+
+  // File pickers with drag & drop
+  for (const n of [1, 2]) {
+    const drop = $('drop' + n);
+    const input = $('file' + n);
+    const player = $('audio' + n);
+    const trackIndex = n - 1;
+    let objectUrl;
+    let waveformRequest = 0;
+    const show = () => {
+      const f = input.files[0];
+      drop.querySelector('.name').textContent = f ? `${f.name} (${(f.size / 1048576).toFixed(1)} MB)` : 'No file selected';
+      drop.classList.toggle('has-file', !!f);
+      player.pause();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (f) {
+        objectUrl = URL.createObjectURL(f);
+        player.src = objectUrl;
+        player.hidden = false;
+        $('waveform').hidden = false;
+        if (!waveformChart) {
+          setWaveformStatus();
+          return;
+        }
+        waveformChart.resize();
+        if (waveformZoomAvailable) waveformChart.resetZoom('none');
+        waveformStates[trackIndex] = 'loading';
+        waveformErrors[trackIndex] = null;
+        setWaveformStatus();
+        const request = ++waveformRequest;
+        decodeAudio(f, { sampleRate: 8000 }).then((samples) => {
+          if (request !== waveformRequest) return;
+          waveformChart.data.datasets[trackIndex].data = makeWaveform(samples, 8000);
+          waveformStates[trackIndex] = 'ready';
+          waveformChart.update('none');
+          setWaveformStatus();
+        }).catch((error) => {
+          if (request !== waveformRequest) return;
+          waveformChart.data.datasets[trackIndex].data = [];
+          waveformStates[trackIndex] = 'error';
+          waveformErrors[trackIndex] = `${waveformLabels[trackIndex]}: ${error.message ?? error}`;
+          waveformChart.update('none');
+          setWaveformStatus();
+        });
+      } else {
+        objectUrl = undefined;
+        player.removeAttribute('src');
+        player.load();
+        player.hidden = true;
+        waveformRequest++;
+        if (waveformChart) {
+          waveformChart.data.datasets[trackIndex].data = [];
+          if (waveformZoomAvailable) waveformChart.resetZoom('none');
+          waveformChart.update('none');
+        }
+        waveformStates[trackIndex] = 'empty';
+        waveformErrors[trackIndex] = null;
+        $('waveform').hidden = !$('file1').files[0] && !$('file2').files[0];
+        setWaveformStatus();
+      }
+    };
+    input.addEventListener('change', show);
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      drop.classList.remove('over');
+      if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; show(); }
+    });
+  }
+
+  const setStatus = (text, isError = false) => {
+    $('status').textContent = text;
+    $('status').classList.toggle('error', isError);
+  };
+  const fmt = (s) => `${s >= 0 ? '+' : '−'}${Math.abs(s).toFixed(3)} s`;
+
+  $('go').addEventListener('click', async () => {
+    const f1 = $('file1').files[0];
+    const f2 = $('file2').files[0];
+    if (!f1 || !f2) return setStatus('Please pick both tracks first.', true);
+
+    const sampleRate = Number($('rate').value) || 8000;
+    const trim = Number($('trim').value) || undefined;
+    $('go').disabled = true;
+    $('result').hidden = true;
+
+    try {
+      setStatus('Decoding audio…');
+      const t0 = performance.now();
+      const [a, b] = await Promise.all([
+        decodeAudio(f1, { sampleRate, trim }),
+        decodeAudio(f2, { sampleRate, trim }),
+      ]);
+      const t1 = performance.now();
+
+      setStatus('Comparing fingerprints…');
+      await new Promise((r) => setTimeout(r, 0)); // let the status repaint before the heavy work
+      const r = await findOffsetBetweenBuffers(a, b, sampleRate);
+      const t2 = performance.now();
+
+      render(r, { decode: t1 - t0, analyse: t2 - t1, durA: a.length / sampleRate, durB: b.length / sampleRate });
+      setStatus('');
+    } catch (e) {
+      setStatus(e.name === 'InsufficientAudioError'
+        ? 'The tracks are too short to analyse. Use longer clips or a larger "Analyse first" value.'
+        : `Something went wrong: ${e.message ?? e}`, true);
+    } finally {
+      $('go').disabled = false;
+    }
+  });
+
+  function render(r, t) {
+    $('offset').textContent = fmt(r.timeOffset);
+
+    const comparedFile = $('file2').files[0];
+    const sourceName = comparedFile?.name || 'comparison.ext';
+    const outputName = `${sourceName.replace(/\.[^.]*$/, '') || 'comparison'}-synced.wav`;
+    const ffmpegCommand = $('ffmpegCommand');
+    if (r.frameOffset === 0) {
+      $('ffmpegExplain').textContent = 'The tracks appear to be in sync; no FFmpeg adjustment is needed.';
+      ffmpegCommand.textContent = '';
+      $('ffmpegCommandContainer').hidden = true;
+    } else {
+      $('ffmpegCommandContainer').hidden = false;
+      const seconds = Math.abs(r.timeOffset);
+      const input = shellQuote(sourceName);
+      const output = shellQuote(outputName);
+      if (r.timeOffset > 0) {
+        $('ffmpegExplain').textContent = `Delay the compared track by ${seconds.toFixed(3)} s to place it on the reference timeline.`;
+        const delayMs = Math.round(seconds * 1000);
+        ffmpegCommand.textContent = `ffmpeg -i ${input} -vn -af ${shellQuote(`adelay=delays=${delayMs}:all=1`)} -c:a pcm_s16le ${output}`;
+      } else {
+        $('ffmpegExplain').textContent = `Remove the compared track's ${seconds.toFixed(3)} s of extra lead-in.`;
+        ffmpegCommand.textContent = `ffmpeg -i ${input} -vn -af ${shellQuote(`atrim=start=${seconds.toFixed(3)},asetpts=PTS-STARTPTS`)} -c:a pcm_s16le ${output}`;
+      }
+    }
+
+    const badge = $('badge');
+    const [cls, label] = r.standardScore >= 10 ? ['ok', 'Clear match']
+      : r.standardScore >= 5 ? ['warn', 'Possible match']
+      : ['bad', 'Unreliable: tracks may differ'];
+    badge.className = 'badge ' + cls;
+    badge.textContent = label;
+
+    const s = Math.abs(r.timeOffset).toFixed(3);
+    $('explain').textContent =
+      r.frameOffset === 0 ? 'The tracks appear to be in sync.'
+      : r.timeOffset > 0
+        ? `The compared track starts ${s} s into the reference: its audio comes ${s} s early. Delay it by ${s} s to sync.`
+        : `The compared track has ${s} s of extra audio at the start: its audio comes ${s} s late. Advance it by ${s} s to sync.`;
+
+    $('frames').textContent = String(r.frameOffset);
+    $('score').textContent = Number.isFinite(r.standardScore) ? r.standardScore.toFixed(1) : '∞';
+    $('resolution').textContent = `${(r.timeScale * 1000).toFixed(0)} ms per frame`;
+    $('range').textContent = `${fmt(r.earliestFrameOffset * r.timeScale)} to ${fmt((r.latestFrameOffset - 1) * r.timeScale)}`;
+    $('timing').textContent =
+      `decode ${(t.decode / 1000).toFixed(2)} s, analysis ${(t.analyse / 1000).toFixed(2)} s ` +
+      `(${t.durA.toFixed(1)} s + ${t.durB.toFixed(1)} s of audio)`;
+    $('result').hidden = false;
+  }
+</script>
+</body>
+</html>

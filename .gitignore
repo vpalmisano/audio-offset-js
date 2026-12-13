@@ -1,0 +1,6 @@
+node_modules
+dist
+.venv
+src/wasm/pkg
+src/wasm/bytes.ts
+rust/target

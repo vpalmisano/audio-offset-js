@@ -1,0 +1,62 @@
+{
+  "name": "@vpalmisano/audio-offset-js",
+  "author": {
+    "name": "Vittorio Palmisano",
+    "url": "https://github.com/vpalmisano"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "version": "0.1.0",
+  "description": "Find the time offset (desync) between two audio tracks in the browser. TypeScript port of BBC audio-offset-finder (MFCC cross-correlation).",
+  "homepage": "https://github.com/vpalmisano/audio-offset-js#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vpalmisano/audio-offset-js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vpalmisano/audio-offset-js/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "README.md",
+    "dist",
+    "NOTICE",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "build": "npm run build:wasm && rm -rf dist && tsc -p tsconfig.build.json && mkdir -p dist/wasm/pkg && cp src/wasm/pkg/core.js src/wasm/pkg/core.d.ts dist/wasm/pkg/",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "npm run build:wasm",
+    "test": "vitest run && cargo test --manifest-path rust/Cargo.toml --quiet",
+    "fixtures": "uv run --python 3.12 --with audio-offset-finder scripts/make_fixtures.py"
+  },
+  "keywords": [
+    "audio",
+    "offset",
+    "sync",
+    "desync",
+    "mfcc",
+    "cross-correlation",
+    "web-audio"
+  ],
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wasm-pack": "^0.15.1"
+  }
+}
